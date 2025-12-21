@@ -41,4 +41,11 @@ testem.log
 .DS_Store
 Thumbs.db
 
+# Ignoring databases
+*.db
+*.sqlite3
+
+# python environments
+__pycache__/
 venv/
+backend/venv/
