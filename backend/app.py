@@ -28,12 +28,11 @@ def haversine(lat1, lon1, lat2, lon2):
 
 #Random stations
 def generate_mock_departures():
-  # Linz-typische Ziele und Linien (damit es echt wirkt)
   destinations = ["Universität", "Auwiesen", "Solar City", "Hauptbahnhof", "Landgutstraße", "Fernheizkraftwerk"]
   lines = ["1", "2", "3", "4", "33", "12", "77"]
 
   departures = []
-  # 3 zufällige Abfahrten generieren
+  # 3 random destinations
   for _ in range(3):
     departures.append({
       "line": random.choice(lines),
@@ -41,7 +40,6 @@ def generate_mock_departures():
       "time": random.randint(1, 20)  # In 1 bis 20 Minuten
     })
 
-  # Sortieren: Die kleinste Zeit soll oben stehen
   departures.sort(key=lambda x: x['time'])
   return departures
 
@@ -88,7 +86,7 @@ def get_nearest_station():
             "longitude": station["longitude"],
             "city": station["city"],
             "distance": round(dist, 2),
-            "departures": generate_mock_departures()  # <--- Hier rufen wir die Fake-Daten auf
+            "departures": generate_mock_departures()
         })
 
     nearest_stations = sorted(nearest_stations, key=lambda k: k['distance'])
