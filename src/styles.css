@@ -1,1 +1,17 @@
-/* You can add global styles to this file, and also import other style files */
+@import 'leaflet/dist/leaflet.css';
+
+html, body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#map {
+  height: 350px;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  z-index: 1;
+}
