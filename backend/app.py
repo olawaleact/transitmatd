@@ -2,8 +2,14 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 import os
 import sqlite3
-import random
+import logging
 from math import radians, cos, sin, asin, sqrt
+
+from efa_client import LinzEFAClient, EFAAPIError
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'transitmate.db')
@@ -11,10 +17,15 @@ DB_PATH = os.path.join(BASE_DIR, 'transitmate.db')
 app = Flask(__name__)
 CORS(app)
 
+# Initialize EFA client with 30-second cache
+efa_client = LinzEFAClient(timeout=10, cache_ttl=30)
+
+
 def get_db_connection():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def haversine(lat1, lon1, lat2, lon2):
     R = 6372.8
@@ -26,22 +37,18 @@ def haversine(lat1, lon1, lat2, lon2):
     c = 2 * asin(sqrt(a))
     return R * c
 
-#Random stations
-def generate_mock_departures():
-  destinations = ["Universität", "Auwiesen", "Solar City", "Hauptbahnhof", "Landgutstraße", "Fernheizkraftwerk"]
-  lines = ["1", "2", "3", "4", "33", "12", "77"]
 
-  departures = []
-  # 3 random destinations
-  for _ in range(3):
-    departures.append({
-      "line": random.choice(lines),
-      "destination": random.choice(destinations),
-      "time": random.randint(1, 20)  # In 1 bis 20 Minuten
-    })
+def get_departures_for_station(efa_stop_id: str, limit: int = 3) -> list:
+    """Fetch real-time departures for a station."""
+    if not efa_stop_id:
+        return []
 
-  departures.sort(key=lambda x: x['time'])
-  return departures
+    try:
+        departures = efa_client.get_departures(efa_stop_id, limit=limit)
+        return departures
+    except EFAAPIError as e:
+        logger.warning(f"Failed to fetch departures for {efa_stop_id}: {e}")
+        return []
 
 @app.route('/')
 def hello_world():
@@ -60,7 +67,8 @@ def get_stations():
             "name": station["name"],
             "latitude": station["latitude"],
             "longitude": station["longitude"],
-            "city": station["city"]
+            "city": station["city"],
+            "efa_stop_id": station["efa_stop_id"]
         })
     return jsonify(stations_list)
 
@@ -85,13 +93,43 @@ def get_nearest_station():
             "latitude": station["latitude"],
             "longitude": station["longitude"],
             "city": station["city"],
+            "efa_stop_id": station["efa_stop_id"],
             "distance": round(dist, 2),
-            "departures": generate_mock_departures()
+            "departures": get_departures_for_station(station["efa_stop_id"], limit=3)
         })
 
     nearest_stations = sorted(nearest_stations, key=lambda k: k['distance'])
 
     return jsonify(nearest_stations[:3])
+
+
+@app.route('/api/departures/<efa_stop_id>', methods=['GET'])
+def get_departures(efa_stop_id: str):
+    """Get real-time departures for a specific stop."""
+    limit = request.args.get('limit', default=10, type=int)
+
+    try:
+        departures = efa_client.get_departures(efa_stop_id, limit=limit)
+        return jsonify({
+            "efa_stop_id": efa_stop_id,
+            "departures": departures
+        })
+    except EFAAPIError as e:
+        return jsonify({'error': str(e)}), 503
+
+
+@app.route('/api/stops/search', methods=['GET'])
+def search_stops():
+    """Search for stops by name using EFA API."""
+    query = request.args.get('q', '')
+    if len(query) < 2:
+        return jsonify({'error': 'Query must be at least 2 characters'}), 400
+
+    try:
+        stops = efa_client.find_stop(query)
+        return jsonify(stops)
+    except EFAAPIError as e:
+        return jsonify({'error': str(e)}), 503
 
 if __name__ == '__main__':
     app.run(debug=True)

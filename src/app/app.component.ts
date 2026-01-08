@@ -91,7 +91,7 @@ export class AppComponent implements OnInit{
 
     stations.forEach(station => {
       const marker = L.marker([station.latitude, station.longitude]);
-      const popupContent = '<b>${station.name}</b><br>${station.distance} km away';
+      const popupContent = `<b>${station.name}</b><br>${station.distance ?? ''} km away`;
       marker.bindPopup(popupContent);
       marker.addTo(this.map!);
       this.markers.push(marker);
